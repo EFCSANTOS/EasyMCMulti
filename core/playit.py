@@ -19,6 +19,7 @@ Secret + address are stored LOCALLY (EZ_Server_Data/playit_config.json), never c
 API refs (official client): https://github.com/playit-cloud/playit-api-java
 Auth: header  Authorization: Agent-Key <secret>
 """
+import hashlib
 import os
 import platform
 import re
@@ -33,13 +34,25 @@ import requests
 
 from . import fsutil, hostenv, paths
 
-RELEASES_API = "https://api.github.com/repos/playit-cloud/playit-agent/releases/latest"
+# The agent is pinned to one release and checked against its SHA-256 before it is used.
+# To move to a newer agent: update AGENT_VERSION and every hash from the release's asset digests.
+AGENT_VERSION = "v2.1.0"
+AGENT_DOWNLOAD = "https://github.com/playit-cloud/playit-agent/releases/download/{version}/{name}"
+AGENT_SHA256 = {
+    "playit-linux-aarch64": "b72725a627685e0064ba3c5ccf3ac5ba45278620e3fc1bba1bb5d9f8ec40a538",
+    "playit-linux-amd64": "86f36c295f281b575269c216d58268c4ebdb7efa7fe9d012542295cc7d043e24",
+    "playit-linux-armv7": "98b98cee830fba093e19b67678d8056e1d53b3f0159ce9cf221942772e7ab127",
+    "playit-linux-i686": "6a99493b10a3b7bfecbf2a9389361a0b38fd11a8e1d0cc530b7123abaf6430c8",
+    "playit-windows-x86_64.exe": "253046add9ee242c9edea3694de441b74174327cefcc24b1058109ee20b56745",
+    "playit-windows-x86.exe": "d3173a62deb69b8a7bb9faa6987dd3b752e1b33269a63179a4accfb615d084e7",
+}
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 API_BASE = "https://api.playit.gg"
 CLAIM_PAGE = "https://playit.gg/claim/{}"
 MINECRAFT_TUNNEL_NAME = "EZ Minecraft"
 BEDROCK_TUNNEL_NAME = "EZ Minecraft Bedrock"
+BEAMMP_TUNNEL_NAME = "EZ BeamMP"
 
 _CONFIG_FILE = os.path.join(paths.DATA_DIR, "playit_config.json")
 
@@ -95,7 +108,7 @@ def _agent_binary_name() -> str:
 
 
 def _agent_path() -> str:
-    return os.path.join(paths.DATA_DIR, _agent_binary_name())
+    return os.path.join(paths.BIN_DIR, _agent_binary_name())
 
 
 # ---------- Local config (secret key + tunnel address) ----------
@@ -104,14 +117,20 @@ def load_config():
     return data if isinstance(data, dict) else {}
 
 
-def save_config(secret, address="", bedrock_address=None):
-    """Save the secret and Java address; the Bedrock address (FEAT-18) is kept unless given or the key changed."""
+def save_config(secret, address="", bedrock_address=None, beammp_address=None):
+    """Save the secret and Java address; the Bedrock (FEAT-18) and BeamMP addresses are kept unless
+    given or the key changed."""
     current = load_config()
+    same_key = current.get("secret") == secret
     if bedrock_address is None:
-        bedrock_address = current.get("bedrock_address", "") if current.get("secret") == secret else ""
+        bedrock_address = current.get("bedrock_address", "") if same_key else ""
+    if beammp_address is None:
+        beammp_address = current.get("beammp_address", "") if same_key else ""
     data = {"secret": secret, "address": address}
     if bedrock_address:
         data["bedrock_address"] = bedrock_address
+    if beammp_address:
+        data["beammp_address"] = beammp_address
     paths.ensure_dirs()
     fsutil.write_json_atomic(_CONFIG_FILE, data)
 
@@ -214,6 +233,75 @@ def _tunnel_address(t):
         return domain
     port = d.get("port_start")
     return f"{domain}:{int(port)}" if port else domain
+
+
+def custom_tunnel_body(agent_id, name, local_port, port_type="both"):
+    """Body for /v1/tunnels/create: a custom TCP/UDP/both tunnel to 127.0.0.1:local_port.
+
+    Games without a playit tunnel type (BeamMP) use custom tunnels. The v0 endpoint rejects untyped
+    tunnels, so these go through the v1 API, which takes the local address as agent config fields.
+    """
+    if port_type not in ("tcp", "udp", "both"):
+        raise ValueError(f"port_type must be tcp, udp or both, not {port_type!r}")
+    return {
+        "name": name,
+        "ports": {"type": f"custom-{port_type}", "details": int(local_port)},
+        "origin": {"type": "agent", "data": {"agent_id": agent_id, "config": {"fields": [
+            {"name": "local_ip", "value": "127.0.0.1"},
+            {"name": "local_port", "value": str(int(local_port))},
+        ]}}},
+        "enabled": True,
+        "alloc": None,
+        "firewall_id": None,
+    }
+
+
+def _named(name):
+    return lambda t: t.get("name") == name
+
+
+def ensure_custom_tunnel(secret, local_port, name, log, port_type="both", timeout_sec=120, should_abort=None):
+    """Ensure a custom tunnel called `name` -> localhost:local_port exists; return its public address."""
+    deadline = time.time() + timeout_sec
+    matches = _named(name)
+
+    def check_abort():
+        reason = should_abort() if should_abort else None
+        if reason:
+            raise RuntimeError(reason)
+
+    t = _find_tunnel(secret, matches)
+    if t is not None:
+        existing = t.get("origin", {}).get("data", {}).get("local_port")
+        if existing is not None and existing != local_port:
+            log(f"Existing {name} tunnel points to :{existing}, recreating it for :{local_port}...")
+            _api("/tunnels/delete", {"tunnel_id": t["id"]}, secret=secret)
+            t = None
+    if t is None:
+        log(f"Creating {name} tunnel ({port_type.upper()}) -> localhost:{local_port}...")
+        body = custom_tunnel_body(_agent_id(secret), name, local_port, port_type)
+        while True:
+            check_abort()
+            try:
+                _api("/v1/tunnels/create", body, secret=secret)
+                break
+            except RuntimeError as e:
+                if "AgentVersionTooOld" in str(e) and time.time() < deadline:
+                    log("Waiting for the playit agent to register...")
+                    time.sleep(3)
+                    continue
+                raise
+    log(f"Waiting for playit to allocate the {name} address...")
+    while True:
+        check_abort()
+        if time.time() > deadline:
+            raise RuntimeError(f"The {name} tunnel did not receive an address in time.")
+        t = _find_tunnel(secret, matches)
+        if t:
+            addr = _tunnel_address(t)
+            if addr:
+                return addr
+        time.sleep(2)
 
 
 def claim_interactive(log, should_cancel, timeout_sec=300, on_url=None):
@@ -342,32 +430,42 @@ def ensure_agent(log=print):
     """
     _ensure_termux_chroot(log)
     agent_path = _agent_path()
+    name = _agent_binary_name()
+    expected = AGENT_SHA256.get(name)
+    if expected is None:
+        raise RuntimeError(f"No pinned PlayIt binary for this platform: {name}")
     if os.path.exists(agent_path):
-        if os.name != "nt":
-            os.chmod(agent_path, 0o755)
-        return agent_path
+        if _sha256(agent_path) == expected:
+            if os.name != "nt":
+                os.chmod(agent_path, 0o755)
+            return agent_path
+        log(f"Replacing the playit.gg agent with the pinned {AGENT_VERSION} build...")
 
     paths.ensure_dirs()
-    log("Looking up the playit.gg agent...")
-    rel = requests.get(RELEASES_API, timeout=30).json()
-
-    wanted_name = _agent_binary_name().lower()
-    asset = None
-    for a in rel.get("assets", []):
-        name = a["name"].lower()
-        if name == wanted_name:
-            asset = a
-            break
-
-    if not asset:
-        raise RuntimeError(f"No PlayIt binary available for this platform: {wanted_name}")
-
-    log(f"Downloading {asset['name']}...")
+    os.makedirs(paths.BIN_DIR, exist_ok=True)
+    log(f"Downloading the playit.gg agent {AGENT_VERSION} ({name})...")
     from .downloaders import download
-    download(asset["browser_download_url"], agent_path, log=log)
-    if os.name != "nt":
-        os.chmod(agent_path, 0o755)
+    tmp = agent_path + ".new"
+    try:
+        download(AGENT_DOWNLOAD.format(version=AGENT_VERSION, name=name), tmp, log=log)
+        actual = _sha256(tmp)
+        if actual != expected:
+            raise RuntimeError(f"The playit.gg agent download failed its checksum (got {actual}).")
+        if os.name != "nt":
+            os.chmod(tmp, 0o755)
+        os.replace(tmp, agent_path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
     return agent_path
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _ensure_termux_chroot(log):

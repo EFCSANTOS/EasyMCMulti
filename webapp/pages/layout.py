@@ -22,6 +22,9 @@ from webapp.pages.sections_more import _SECTION_CONSOLE_FULL  # noqa: F401
 from webapp.pages.sections_more import _SECTION_MODS  # noqa: F401
 from webapp.pages.sections_more import _SECTION_REMOTE  # noqa: F401
 from webapp.pages.sections_more import _SECTION_WORLDS  # noqa: F401
+from webapp.pages.sections_beammp import (
+    _BEAMMP_TOPBAR, _SECTION_BEAMMP_CONSOLE, _SECTION_BEAMMP_REMOTE, _SECTION_BEAMMP_SETTINGS, _SECTION_BEAMMP_STATUS,
+)
 from webapp.pages.sections_diagnosis import _SECTION_DIAGNOSIS, _SECTION_LOGS, _SECTION_SLEEP
 from webapp.pages.sections_identity import _SECTION_ALL_PROPERTIES, _SECTION_IDENTITY
 from webapp.pages.sections_invite import _SECTION_BEDROCK, _SECTION_INVITE
@@ -32,7 +35,7 @@ from webapp.pages.widgets import _icon
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
 # Dashboard scripts in load order: plain scripts sharing one global scope (no build step).
 SCRIPTS = ("api.js", "server.js", "content.js", "players.js", "settings.js", "console.js", "identity.js",
-           "main.js")
+           "beammp.js", "main.js")
 # Changes whenever the CSS/JS change (e.g. after an update) so browsers don't keep stale copies.
 ASSET_VERSION = str(int(max(
     [os.path.getmtime(os.path.join(STATIC_DIR, "css", "dashboard.css"))]
@@ -51,6 +54,7 @@ _DASHBOARD_NAVIGATION = (
     ("backups", "Backups", "Backups", "Snapshot the world and roll back when needed."),
     ("console", "Console", "Console", "Live server output, commands and admin shortcuts."),
     ("users", "Friends", "Friend accounts", "Let friends start the server without your password."),
+    ("beammp", "BeamMP", "BeamMP server", "Host BeamNG.drive multiplayer next to your Minecraft server."),
 )
 
 # Shown on every page while an install runs (installs continue in the background).
@@ -90,7 +94,10 @@ _DASHBOARD_PAGES: dict[str, tuple[str, ...]] = {
     "remote": (_SECTION_REMOTE, _SECTION_BEDROCK, _SECTION_INVITE),
     "backups": (_SECTION_BACKUPS,),
     "console": (_SECTION_DIAGNOSIS, _SECTION_CONSOLE_FULL, _SECTION_LOGS),
+    "beammp": (_SECTION_BEAMMP_STATUS, _SECTION_BEAMMP_SETTINGS, _SECTION_BEAMMP_REMOTE, _SECTION_BEAMMP_CONSOLE),
 }
+# Pages for another game show that game's controls in the top bar instead of Minecraft's.
+_PAGE_TOPBAR = {"beammp": _BEAMMP_TOPBAR}
 
 
 def _render_dashboard_page(section: str) -> HTMLResponse:
@@ -114,7 +121,7 @@ def _render_dashboard_page(section: str) -> HTMLResponse:
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title} · EZ Minecraft Server</title>
+    <title>{title} · EZ Game Servers</title>
     <link rel="stylesheet" href="/dashboard.css?v={ASSET_VERSION}" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#0d0e10" />
@@ -127,7 +134,7 @@ def _render_dashboard_page(section: str) -> HTMLResponse:
         <a class="brand" href="/dashboard/overview">
           <span class="brand-logo" aria-hidden="true"></span>
           <span>
-            <span class="brand-title">EZ Minecraft</span>
+            <span class="brand-title">EZ Game Servers</span>
             <span class="brand-sub">Server Dashboard</span>
           </span>
         </a>
@@ -146,7 +153,7 @@ def _render_dashboard_page(section: str) -> HTMLResponse:
             <h1 class="page-title">{title}</h1>
             <p class="page-sub">{subtitle}</p>
           </div>
-          {_TOPBAR_CONTROLS}
+          {_PAGE_TOPBAR.get(normalized, _TOPBAR_CONTROLS)}
         </header>
         <main class="content">
           {_INSTALL_BANNER}

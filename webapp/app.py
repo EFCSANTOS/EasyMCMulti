@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from webapp import background, scheduler
 from webapp.auth import authenticate, validate_auth_settings
 from webapp.routes import (
-    backups, bedrock, diagnosis, health, identity, migrate, mods, pages, players, power, public, remote, server,
+    backups, beammp, bedrock, diagnosis, health, identity, migrate, mods, pages, players, power, public, remote, server,
     storage, system, updates, users, worlds,
 )
 from webapp.services import create_services
@@ -25,11 +25,11 @@ async def _lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 def create_app() -> FastAPI:
     validate_auth_settings()
-    app = FastAPI(title="EZ Minecraft Server Launcher", version="0.1.0", lifespan=_lifespan)
+    app = FastAPI(title="EZ Game Servers", version="0.1.0", lifespan=_lifespan)
     services = create_services(app)
     app.state.services = services
     for module in (pages, system, server, diagnosis, backups, mods, worlds, players, public, identity, storage, migrate,
-                   users, remote, bedrock, health, power, updates, scheduler, background):
+                   users, remote, bedrock, beammp, health, power, updates, scheduler, background):
         module.register(app, services)
 
     app.state.autostart = services.autostart

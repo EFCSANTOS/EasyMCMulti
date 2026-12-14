@@ -59,6 +59,8 @@ def register(app: FastAPI, s: Services) -> None:
         if config.get("remote_dashboard"):
             append_console_line("[autostart] starting the remote dashboard link")
             run_in_background("remote dashboard", s.start_web_tunnel_safely)
+        if getattr(s, "beammp_autostart", None) is not None:
+            s.beammp_autostart()
 
     def shutdown() -> None:
         """Stop Minecraft and the PlayIt agent with the dashboard, so no orphan keeps the port or world lock."""
@@ -70,6 +72,8 @@ def register(app: FastAPI, s: Services) -> None:
             process.stop()
             if not common._wait_for_exit(process, common.SHUTDOWN_STOP_TIMEOUT_SEC):
                 process.kill()
+        if getattr(s, "beammp_shutdown", None) is not None:
+            s.beammp_shutdown()
         s.stop_playit_agent()
         s.stop_web_tunnel()
 

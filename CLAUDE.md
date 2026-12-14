@@ -1,4 +1,4 @@
-# CLAUDE.md — EZ Minecraft Server Launcher
+# CLAUDE.md — EZ Game Servers (formerly EZ Minecraft Server Launcher)
 
 ## What this is
 Web-first LAN manager for a self-hosted Minecraft server. FastAPI web app (`webapp/`)

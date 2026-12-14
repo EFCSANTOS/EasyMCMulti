@@ -46,7 +46,7 @@ def register(app: FastAPI, s: Services) -> None:
     @app.get("/api/system/host")
     def host_info(_: str = Depends(require_auth)) -> dict[str, Any]:
         """What the performance presets and RAM advice need (FEAT-13)."""
-        return {"ram_mb": common._host_ram_mb(), "phone": hostenv.is_termux()}
+        return {"ram_mb": common._host_ram_mb(), "phone": hostenv.is_phone()}
 
     @app.get("/api/status")
     def status(_: str = Depends(require_user)) -> dict[str, Any]:

@@ -31,6 +31,8 @@ def _git(*args, timeout=60, strip=True):
 
 def unavailable_reason():
     """Why updates can't work here, or None when they can."""
+    if hostenv.is_homedroid():
+        return "Homedroid installs and updates this app. Use Update on its module card."
     if shutil.which("git") is None:
         return "git is not installed (Termux: pkg install git)."
     if not os.path.isdir(os.path.join(REPO_DIR, ".git")):

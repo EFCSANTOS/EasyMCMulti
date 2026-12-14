@@ -11,7 +11,7 @@ def test_health_endpoint():
 def test_dashboard_serves_html():
     response = client.get("/", auth=("admin", "s3cret-pass"))
     assert response.status_code == 200
-    assert "EZ Minecraft Server" in response.text
+    assert "EZ Game Servers" in response.text
     assert "Dashboard" in response.text
 
 
@@ -46,7 +46,7 @@ def test_dashboard_sections_have_their_own_pages():
     for section in ("overview", "setup", "advanced", "mods", "remote", "backups", "console"):
         response = client.get(f"/dashboard/{section}", auth=("admin", "s3cret-pass"))
         assert response.status_code == 200
-        assert "EZ Minecraft" in response.text
+        assert "EZ Game Servers" in response.text
 
 
 def test_dashboard_does_not_embed_credentials():

@@ -1,4 +1,4 @@
-// EZ Minecraft dashboard, part 8 of 8: Event wiring and boot (loaded last).
+// EZ Game Servers dashboard, part 9 of 9: Event wiring and boot (loaded last).
 // Plain scripts that share one global scope, loaded in order by webapp/pages/layout.py::SCRIPTS.
 
 // ---------- Wiring ----------
@@ -158,6 +158,7 @@ async function boot() {
     loadDiagnosis(), loadLogs(), loadModUpdates(), loadProperties(), loadStorage(), loadUsers(), loadBedrock(),
     startConsole()]);
   initModBrowser(); // after loadInstalledMods so cards can show "Installed"
+  bootBeammp();
 
   scheduleStatusPoll();
 }
