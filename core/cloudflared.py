@@ -54,9 +54,10 @@ def ensure_binary(log=print):
         if not on_path:
             raise RuntimeError("cloudflared was installed but is not on PATH. Restart Termux and try again.")
         return on_path
-    path = os.path.join(paths.DATA_DIR, _asset_name())
+    path = os.path.join(paths.BIN_DIR, _asset_name())
     if not os.path.exists(path):
         paths.ensure_dirs()
+        os.makedirs(paths.BIN_DIR, exist_ok=True)
         log("Downloading cloudflared (one time, about 50 MB)...")
         from .downloaders import download
         download(RELEASE_URL.format(_asset_name()), path, log=log)

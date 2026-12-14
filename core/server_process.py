@@ -52,11 +52,13 @@ class ServerProcess:
     on_exit(code)     : called when the server exits
     """
 
-    def __init__(self, args, cwd, on_output, on_exit):
+    def __init__(self, args, cwd, on_output, on_exit, stop_command="stop", env=None):
         self.args = args
         self.cwd = cwd
         self.on_output = on_output
         self.on_exit = on_exit
+        self.stop_command = stop_command
+        self.env = env
         self.proc = None
 
     def is_running(self):
@@ -74,6 +76,7 @@ class ServerProcess:
             errors="replace",
             bufsize=1,
             creationflags=CREATE_NO_WINDOW,
+            env=self.env,
         )
         threading.Thread(target=self._reader, daemon=True).start()
 
@@ -92,8 +95,8 @@ class ServerProcess:
                 pass
 
     def stop(self):
-        """Graceful stop: sends the 'stop' command (saves the world)."""
-        self.send("stop")
+        """Graceful stop: sends the stop command ("stop" saves a Minecraft world; BeamMP uses "exit")."""
+        self.send(self.stop_command)
 
     def kill(self):
         if self.proc is not None:

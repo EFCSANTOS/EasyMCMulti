@@ -236,7 +236,7 @@ def register(app: FastAPI, s: Services) -> None:
         java_exe = java_manager.ensure_java(java_manager.required_java(version),
                                             log=lambda message: append_console_line(f"[java] {message}"))
         ram_mb = int(config.get("ram_mb", 2048))
-        flags = downloaders.jvm_flags(ram_mb, hostenv.is_termux()) if config.get("jvm_preset_flags", True) else []
+        flags = downloaders.jvm_flags(ram_mb, hostenv.is_phone()) if config.get("jvm_preset_flags", True) else []
         flags += shlex.split(str(config.get("jvm_extra_args") or ""))
         args = downloaders.launch_args(loader, java_exe, target_dir, ram_mb, flags)
         process = common.ServerProcess(

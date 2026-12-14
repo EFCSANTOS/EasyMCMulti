@@ -23,6 +23,9 @@ ADOPTIUM = (
 )
 # Java versions packaged by Termux (openjdk-17, openjdk-21, openjdk-25); installed on demand.
 TERMUX_JAVA_VERSIONS = (17, 21, 25)
+# Alpine v3.24 (Homedroid) packages per Java major. Java 8 has no headless split.
+ALPINE_JAVA_PACKAGES = {8: "openjdk8-jre", 11: "openjdk11-jre-headless", 17: "openjdk17-jre-headless",
+                        21: "openjdk21-jre-headless", 25: "openjdk25-jre-headless"}
 
 
 def required_java(mc_version):
@@ -123,6 +126,12 @@ def termux_java_package(feature):
     return f"openjdk-{newer[0]}" if newer else None
 
 
+def alpine_java_package(feature):
+    """Alpine package providing Java `feature` (or the closest newer one), or None."""
+    newer = [v for v in sorted(ALPINE_JAVA_PACKAGES) if v >= feature]
+    return ALPINE_JAVA_PACKAGES[newer[0]] if newer else None
+
+
 def _ensure_system_java(feature, log):
     exe, major = find_system_java(feature)
     if exe:
@@ -142,6 +151,16 @@ def _ensure_system_java(feature, log):
             log(f"Using Java {major}.")
             return exe
         raise RuntimeError(f"{package} was installed but no Java {feature}+ was found in {hostenv.termux_prefix()}/lib/jvm.")
+    if hostenv.is_homedroid():
+        package = alpine_java_package(feature)
+        if package is None:
+            raise RuntimeError(f"Java {feature} has no Alpine package, so this Minecraft version can't run here.")
+        hostenv.alpine_install(package, log)  # raises if it fails
+        exe, major = find_system_java(feature)
+        if exe:
+            log(f"Using Java {major}.")
+            return exe
+        raise RuntimeError(f"{package} was installed but no Java {feature}+ was found in /usr/lib/jvm.")
     hint = f"Install Java {feature} (e.g. openjdk-{feature}-jre-headless) or set JAVA_HOME."
     raise RuntimeError(f"Java {feature} or newer is required for this Minecraft version. {hint}")
 

@@ -106,7 +106,7 @@ def create_services(app: FastAPI) -> Services:
         def send() -> None:
             if email:
                 try:
-                    notifier.send_email(config, f"[EZ Minecraft] {subject}", full_body)
+                    notifier.send_email(config, f"[EZ Game Servers] {subject}", full_body)
                     append_console_line(f"[notify] email sent: {subject}")
                 except Exception as exc:
                     append_console_line(f"[notify] email failed: {exc}")

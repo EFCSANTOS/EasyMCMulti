@@ -106,6 +106,9 @@ def register(app: FastAPI, s: Services) -> None:
         runtime.playit_address = address
         if config.get("bedrock_enabled"):
             ensure_bedrock_tunnel(secret, config, should_abort)
+        ensure_beammp = getattr(s, "ensure_beammp_tunnel", None)
+        if ensure_beammp is not None:
+            ensure_beammp(secret, should_abort)  # only acts when BeamMP's tunnel is switched on
 
     def ensure_bedrock_tunnel(secret: str, config: dict[str, Any], should_abort: Any = None) -> None:
         """The Bedrock (UDP) tunnel for Geyser (FEAT-18). A failure is shown, but never stops the Java tunnel."""
