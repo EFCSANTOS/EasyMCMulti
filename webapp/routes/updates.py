@@ -174,7 +174,7 @@ def register(app: FastAPI, s: Services) -> None:
         results = []
         if config.get("email_to") and config.get("smtp_user") and config.get("smtp_password"):
             try:
-                notifier.send_email(config, "[EZ Minecraft] Test alert",
+                notifier.send_email(config, "[EZ Game Servers] Test alert",
                                     "Alerts are working. You will get an email like this when the server "
                                     "crashes, the dashboard link changes, or a tunnel has a problem.")
                 results.append("Test email sent.")

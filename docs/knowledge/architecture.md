@@ -29,7 +29,7 @@
   `/health`), `system` (metrics, status, console history, config, versions), `server` (install +
   lifecycle jobs — `start_lifecycle_job`, `busy_error`, `launch_server`, `launch_when_free`,
   `install_server`, `request_stop`, `stop_and_wait`, `restart_job`, `server_running` — commands,
-  admin), `backups`, `mods` (+ Modrinth), `worlds`, `diagnosis` (crash diagnosis + log viewer), `players` (whitelist/ops/bans), `identity` (icon + all properties), `storage` (disk use + cleanup), `migrate` (version moves), `users` (friend accounts), `bedrock` (crossplay switch), `health` (CPU/RAM/temperature alerts), `power` (phone deep sleep), `public` (invite + `/s/<token>` status page), `remote` (PlayIt + Cloudflare), `updates`
+  admin), `backups`, `mods` (+ Modrinth), `worlds`, `diagnosis` (crash diagnosis + log viewer), `players` (whitelist/ops/bans), `identity` (icon + all properties), `storage` (disk use + cleanup), `migrate` (version moves), `users` (friend accounts), `bedrock` (crossplay switch), `beammp` (BeamMP server: own `BeamState` on `app.state.beammp`, settings, lifecycle, console, PlayIt tunnel via `s.ensure_beammp_tunnel`), `health` (CPU/RAM/temperature alerts), `power` (phone deep sleep), `public` (invite + `/s/<token>` status page), `remote` (PlayIt + Cloudflare), `updates`
   (self-update + alert settings).
 - `background.py` — `run_in_background`, `autostart` (also starts `heartbeat_loop` and
   `scheduler_loop`), `shutdown`.
@@ -84,7 +84,18 @@ of the last lifecycle job), `lock` (RLock), `lifecycle` (Lock, one server operat
   `read_properties`), `ServerProcess(args, cwd, on_output, on_exit)` with `start`/`send`/`stop` (sends
   `"stop"`)/`kill` (used by restart on timeout)/`is_running`.
 - `hostenv.py` — `is_windows()`, `is_termux()` (`TERMUX_VERSION` env or `com.termux` in `PREFIX`),
-  `termux_prefix()`.
+  `is_homedroid()` (`EZ_HOST=homedroid`), `is_phone()` (Termux or Homedroid), `termux_prefix()`,
+  `alpine_install(package, log)` (`apk add --no-cache`, Homedroid only).
+- `paths.DATA_DIR` — `EZ_DATA_DIR` when set, else `EZ_Server_Data` at the project root.
+  `paths.BIN_DIR` — `EZ_BIN_DIR` when set, else `DATA_DIR`: downloaded programs (PlayIt agent,
+  cloudflared, BeamMP + glibc runtime), kept off SD cards where Android forbids executing.
+- `beammp.py` — BeamMP server: pinned release per platform (`SERVER_ASSETS`), Debian 12 glibc runtime
+  (`GLIBC_PACKAGES`: snapshot.debian.org by SHA-1, deb.debian.org pool fallback, SHA-256 checked;
+  `extract_shared_libraries` reads the .deb without dpkg), launch through `ld-linux --library-path`
+  (`launch_command`; Termux adds `termux-chroot`), settings in `DATA_DIR/beammp/settings.json`
+  (`validate_settings`, AuthKey never returned by `public_settings`), `server_config_toml`.
+- `playit.ensure_custom_tunnel` — custom TCP/UDP/both tunnels through `/v1/tunnels/create`
+  (`custom_tunnel_body`); used for BeamMP, found again by name.
 - `java_manager.py` — `required_java(mc_version)`, `ensure_java(feature, log, progress)` → java path.
   Windows: downloads a portable Temurin JRE. Elsewhere: `find_system_java(feature)` scans
   `JAVA_HOME`, `$PREFIX/lib/jvm/*` (Termux), `/usr/lib/jvm/*`, `PATH`; picks the exact major, else
@@ -169,7 +180,7 @@ of the last lifecycle job), `lock` (RLock), `lifecycle` (Lock, one server operat
 - Mojang/Paper/Fabric/Forge/NeoForge download endpoints.
 - Endpoint constants: `downloaders.VANILLA_MANIFEST`, `PAPER_API` (v2), `FABRIC_META`, `FORGE_PROMOS`/
   `FORGE_MAVEN`, `NEOFORGE_VERSIONS`/`NEOFORGE_MAVEN`; `java_manager.ADOPTIUM`; `modrinth.API`;
-  `playit.API_BASE`, `playit.RELEASES_API` (GitHub latest release); `api.ipify.org`.
+  `playit.API_BASE`, `playit.AGENT_DOWNLOAD` (pinned GitHub release); `api.ipify.org`.
 
 ## Platform constraints
 Supported hosts: Windows (primary), Linux and Termux on Android (added 2026-10-22, device test pending).
@@ -182,5 +193,10 @@ Supported hosts: Windows (primary), Linux and Termux on Android (added 2026-10-2
 - Android blocks `/proc/stat`: CPU shows 0; memory comes from `/proc/meminfo`
   (`app._memory_usage`). Android may also suspend Termux; `run.sh` takes a wake lock, which only holds once Termux is exempt from battery optimization (workflows §37).
 - PlayIt on Termux uses the Linux binary wrapped in `termux-chroot` (`playit.agent_command`).
+- PlayIt agent is pinned (`playit.AGENT_VERSION` + `AGENT_SHA256` per asset); `ensure_agent` downloads
+  from the fixed release URL, checks the SHA-256 and replaces a binary on disk that does not match.
+- Homedroid (`EZ_HOST=homedroid`, Alpine v3.24 under proot): Java from `apk`
+  (`java_manager.ALPINE_JAVA_PACKAGES`, 8/11/17/21/25), self-update off (`updater.unavailable_reason`),
+  the agent runs without `termux-chroot`. Homedroid holds the wake lock and supervises the process.
 - Android 12+ "phantom process killer" can SIGKILL Termux child processes (Java, PlayIt agent);
   the user must disable it (README Android notes). The app cannot work around it.

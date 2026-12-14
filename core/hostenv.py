@@ -1,4 +1,4 @@
-"""Host platform detection (Windows, Termux on Android, generic Linux) + Termux package installs."""
+"""Host platform detection (Windows, Termux on Android, Homedroid on Android, generic Linux) + package installs."""
 import collections
 import os
 import shutil
@@ -20,6 +20,20 @@ def is_termux():
     return "TERMUX_VERSION" in os.environ or "com.termux" in os.environ.get("PREFIX", "")
 
 
+def is_homedroid():
+    """True when running as a Homedroid module (Alpine Linux under proot on Android).
+
+    Homedroid sets EZ_HOST=homedroid. It installs and updates the app itself, keeps the phone awake
+    and owns the process lifecycle, so the git self-updater and the Termux helpers stay off.
+    """
+    return os.environ.get("EZ_HOST", "").strip().lower() == "homedroid"
+
+
+def is_phone():
+    """True on Android, whether in Termux or in Homedroid."""
+    return is_termux() or is_homedroid()
+
+
 def termux_prefix():
     """Termux install prefix ($PREFIX), e.g. /data/data/com.termux/files/usr."""
     return os.environ.get("PREFIX", "/data/data/com.termux/files/usr")
@@ -30,6 +44,8 @@ def describe():
         return "windows"
     if is_termux():
         return "termux"
+    if is_homedroid():
+        return "homedroid"
     return sys.platform
 
 
@@ -73,4 +89,29 @@ def termux_install(package, log=print, timeout_sec=1800):
             details = " / ".join(tail[-3:])
             raise RuntimeError(f"Could not install {package} automatically ({details}). "
                                f"Install it in Termux with: pkg install {package}")
+        log(f"{package} installed.")
+
+
+def alpine_install(package, log=print, timeout_sec=1800):
+    """Install an Alpine package with apk (Homedroid's Alpine userland). Raises RuntimeError on failure."""
+    apk = shutil.which("apk")
+    if not apk:
+        raise RuntimeError(f"Could not install {package}: apk was not found.")
+    with _PACKAGE_LOCK:
+        log(f"Installing {package} with Alpine's package manager (this can take a few minutes)...")
+        tail = collections.deque(maxlen=8)
+        try:
+            proc = subprocess.Popen([apk, "add", "--no-cache", package], stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                    encoding="utf-8", errors="replace")
+            for line in proc.stdout:
+                line = line.rstrip("\n")
+                if line:
+                    tail.append(line)
+            code = proc.wait(timeout=timeout_sec)
+        except (OSError, subprocess.SubprocessError) as exc:
+            code, tail = 1, [str(exc)]
+        if code != 0:
+            details = " / ".join(list(tail)[-3:])
+            raise RuntimeError(f"Could not install {package} automatically ({details}).")
         log(f"{package} installed.")

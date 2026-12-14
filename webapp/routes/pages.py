@@ -62,10 +62,10 @@ def register(app: FastAPI, s: Services) -> None:
     @app.get("/manifest.webmanifest")
     def web_manifest() -> JSONResponse:
         manifest = {
-            "name": "EZ Minecraft Server", "short_name": "EZ MC", "id": "/dashboard/overview",
+            "name": "EZ Game Servers", "short_name": "EZ Games", "id": "/dashboard/overview",
             "start_url": "/dashboard/overview", "scope": "/", "display": "standalone",
             "background_color": "#0d0e10", "theme_color": "#0d0e10",
-            "description": "Start, watch and manage your Minecraft server.",
+            "description": "Start, watch and manage your Minecraft and BeamMP servers.",
             "icons": [
                 {"src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
                 {"src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},

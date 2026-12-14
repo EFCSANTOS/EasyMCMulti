@@ -656,7 +656,7 @@ Core details (`core/playit.py`):
   page (create, new password, remove, "Friends can stop and restart" switch).
 
 ## 33. Installable app (FEAT-16)
-- `GET /manifest.webmanifest` (public, `application/manifest+json`): name, short name "EZ MC",
+- `GET /manifest.webmanifest` (public, `application/manifest+json`): name, short name "EZ Games",
   `display: standalone`, `start_url`/`id` `/dashboard/overview`, theme/background `#0d0e10`, icons
   192/512 (`any`) and 512 `maskable`. `GET /icons/{name}` serves only the four PNGs in
   `static/icons/` (grass block drawn by a stdlib script; regenerate rather than hand-edit).

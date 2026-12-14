@@ -1,11 +1,13 @@
-# EZ Minecraft Server Launcher
+# EZ Game Servers (EasyMCMulti)
+
+> Formerly **EZ Minecraft Server Launcher**: Minecraft Java plus a BeamMP (BeamNG.drive) server, from one dashboard.
 
 > Web-first LAN server manager for Minecraft, built on the existing launcher core. It installs the correct Java runtime and server files, configures the server, and lets you administer it from a browser on the local network.
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows-0078D6?logo=windows&logoColor=white)
 ![Web](https://img.shields.io/badge/UI-Web%20Dashboard-4F46E5)
-![License](https://img.shields.io/badge/License-All%20rights%20reserved-red)
+![License](https://img.shields.io/badge/License-MIT-green)
 
 ---
 
@@ -141,6 +143,43 @@ Notes for phones:
   killer"). On Android 14+ turn on **Developer options → Disable child process restrictions**; on
   Android 12–13 run once from a PC: `adb shell settings put global settings_enable_monitor_phantom_procs false`.
 - CPU usage shows 0% on Android (the system blocks that counter); memory usage works.
+
+---
+
+## Android (Homedroid module)
+
+[Homedroid](https://github.com/EFCSANTOS/homedroid_ez) can install this dashboard as a module. It
+runs in Homedroid's Alpine Linux userland, so there is no Termux setup and no Python packages to
+compile. Homedroid starts it with:
+
+- `EZ_HOST=homedroid`: Java is installed on demand with `apk` (Java 8 to 25, so every Minecraft
+  version works), and the git self-updater is off because Homedroid installs and updates the app.
+- `EZ_DATA_DIR`: the data folder (`EZ_Server_Data`) moves to the module's storage folder.
+- `EZ_WEBAPP_USERNAME` / `EZ_WEBAPP_PASSWORD`: a password generated once on the phone and shown
+  under **Connection details** on the module card.
+
+The playit.gg agent runs directly: Alpine has `/etc/resolv.conf`, so `termux-chroot` is not needed.
+
+---
+
+## BeamMP (BeamNG.drive multiplayer)
+
+The **BeamMP** page runs a [BeamMP](https://beammp.com) server next to Minecraft, with its own
+start/stop controls, settings, console and player list. Players need BeamNG.drive and the BeamMP
+launcher.
+
+1. Get a free AuthKey at [keymaster.beammp.com](https://keymaster.beammp.com) (sign in with
+   Discord, then **Keys → New key**) and paste it in the settings. It is stored on this device
+   and never shown again.
+2. Pick the map, name, player and car limits, then **Start**. The first start downloads the
+   pinned server (v3.9.3, checked against its SHA-256).
+3. Players join on TCP and UDP port 30814. For friends outside your network, switch on the
+   **PlayIt tunnel for BeamMP**: it uses the same PlayIt link as Minecraft and adds a TCP+UDP
+   tunnel. Friends on your Tailscale network can join this device's Tailscale address instead.
+
+On Linux and Android the official server is a glibc program, so the dashboard runs it through a
+small glibc runtime from Debian 12's packages (pinned and checked the same way). Windows uses the
+official `.exe`. ServerConfig.toml is rewritten from the dashboard's settings before each start.
 
 ---
 
@@ -329,4 +368,4 @@ http://localhost:8000
 
 ## License
 
-All rights reserved.
+MIT. See [LICENSE](LICENSE).

@@ -51,6 +51,7 @@ def isolated_data_dir(tmp_path, monkeypatch):
     """Keep tests away from the real EZ_Server_Data (launcher config, PlayIt secret, servers)."""
     data_dir = tmp_path / "EZ_Server_Data"
     monkeypatch.setattr(paths, "DATA_DIR", str(data_dir))
+    monkeypatch.setattr(paths, "BIN_DIR", str(data_dir))
     monkeypatch.setattr(paths, "JAVA_DIR", str(data_dir / "java"))
     monkeypatch.setattr(paths, "SERVERS_DIR", str(data_dir / "servers"))
     monkeypatch.setattr(config_store, "_FILE", str(data_dir / "launcher_config.json"))

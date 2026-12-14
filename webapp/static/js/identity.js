@@ -1,4 +1,4 @@
-// EZ Minecraft dashboard, part 7 of 8: Server icon, MOTD editor and the All-properties table (Settings page).
+// EZ Game Servers dashboard, part 7 of 9: Server icon, MOTD editor and the All-properties table (Settings page).
 // Plain scripts that share one global scope, loaded in order by webapp/pages/layout.py::SCRIPTS.
 
 // ---------- MOTD editor ----------
